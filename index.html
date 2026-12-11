@@ -527,6 +527,8 @@
         <input type="text" id="edHwid" class="mono" placeholder="TH-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
       </div>
 
+      <div id="edTimeInfo" class="hidden" style="margin-bottom:11px;background:#10121B;border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-size:11.5px;color:#CBD5E1;line-height:1.55;"></div>
+
       <div style="margin-bottom:11px;">
         <label class="lbl" for="edNote">Tên khách / SĐT / Ghi chú</label>
         <input type="text" id="edNote" placeholder="VD: Anh Nam - 0912.345.678" />
@@ -841,6 +843,18 @@
         return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
       }
 
+      function fmtDateTimeVN(sec) {
+        if (!sec || sec <= 0) return 'Chưa ghi nhận';
+        const d = new Date(sec * 1000);
+        return (
+          String(d.getDate()).padStart(2, '0') + '/' +
+          String(d.getMonth() + 1).padStart(2, '0') + '/' +
+          d.getFullYear() + ' ' +
+          String(d.getHours()).padStart(2, '0') + ':' +
+          String(d.getMinutes()).padStart(2, '0')
+        );
+      }
+
       function fmtRelativeSeen(sec) {
         if (!sec || sec <= 0) return 'Chưa online';
         const diff = Math.max(0, Math.floor(Date.now() / 1000) - sec);
@@ -972,7 +986,8 @@
           rows = rows.filter((c) =>
             (c.hwid || '').toLowerCase().includes(q) ||
             (c.note || '').toLowerCase().includes(q) ||
-            (c.tier || '').toLowerCase().includes(q)
+            (c.tier || '').toLowerCase().includes(q) ||
+            (c.created_at > 0 && fmtDateTimeVN(c.created_at).toLowerCase().includes(q))
           );
         }
 
@@ -1010,7 +1025,8 @@
               '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">' + tierBadge + statusBadge + '</div>' +
             '</div>' +
             '<div class="cust-note" style="font-size:13px;font-weight:700;color:#F8FAFC;margin-bottom:3px;"></div>' +
-            '<div class="cust-exp" style="font-size:12px;color:var(--gold2);margin-bottom:4px;"></div>' +
+            '<div class="cust-exp" style="font-size:12px;color:var(--gold2);margin-bottom:3px;"></div>' +
+            '<div class="cust-act" style="font-size:11.5px;color:#93C5FD;margin-bottom:3px;"></div>' +
             '<div class="cust-meta" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>' +
             '<div class="hist-btns">' +
               '<button type="button" data-act="edit" style="background:rgba(229,185,92,0.2);border-color:rgba(229,185,92,0.5);color:#FFD777;">✏️ Chỉnh hạn / Gói</button>' +
@@ -1026,6 +1042,12 @@
           if (c.note) noteEl.textContent = '👤 ' + c.note;
           else noteEl.classList.add('hidden');
           div.querySelector('.cust-exp').textContent = expTxt;
+          const actEl = div.querySelector('.cust-act');
+          if (c.created_at && c.created_at > 0) {
+            actEl.textContent = '📅 Kích hoạt: ' + fmtDateTimeVN(c.created_at);
+          } else {
+            actEl.textContent = '📅 Kích hoạt: Chưa ghi nhận';
+          }
           let metaLine = 'Online: ' + fmtRelativeSeen(c.last_seen_at);
           if (c.app_version) metaLine += ' • App v' + c.app_version;
           if (isRev && c.reason) metaLine += ' • Lý do: ' + c.reason;
@@ -1099,6 +1121,18 @@
         edTier = ['LT', '1Y', '6M', 'CUSTOM'].includes(editingCust.tier) ? editingCust.tier : 'LT';
         edExpiresAt = Number(editingCust.expires_at || 0);
         $('btnDeleteCust').classList.toggle('hidden', isNew);
+        const timeBox = $('edTimeInfo');
+        if (!isNew && timeBox) {
+          const lines = [
+            '📅 <b>Ngày kích hoạt:</b> ' + fmtDateTimeVN(editingCust.created_at),
+            '🔄 <b>Cập nhật gần nhất:</b> ' + fmtDateTimeVN(editingCust.updated_at || editingCust.created_at),
+            '🟢 <b>Online gần nhất:</b> ' + fmtRelativeSeen(editingCust.last_seen_at) + (editingCust.app_version ? (' • App v' + editingCust.app_version) : '')
+          ];
+          timeBox.innerHTML = lines.join('<br/>');
+          timeBox.classList.remove('hidden');
+        } else if (timeBox) {
+          timeBox.classList.add('hidden');
+        }
         updateCustModalUI();
         $('custModal').classList.remove('hidden');
       }
